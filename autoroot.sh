@@ -252,6 +252,39 @@ elevate_hbchannel() {
     fi
 }
 
+register_hbchannel_autostart() {
+    # Homebrew Channel registers its boot autostart activity (and runs
+    # startup.sh, which starts SSH) only when its frontend is opened: the
+    # frontend calls /autostart on launch, and the service registers the
+    # activity when called that way. Without this, SSH is unavailable
+    # after reboot until the app is opened manually (#38). Call /autostart
+    # directly as root -- the handler runs startup.sh and registers the
+    # activity itself. The service may need a moment to be picked up by
+    # LS2 after installation/elevation, so retry a few times. Non-fatal:
+    # worst case the user opens Homebrew Channel once manually, as before.
+    attempt=0
+    while [ "${attempt}" -lt 3 ]; do
+        attempt=$((attempt + 1))
+        response="$(luna-send -w 10000 -n 1 'luna://org.webosbrew.hbchannel.service/autostart' '{}' 2>/dev/null)"
+        debug "/autostart attempt ${attempt} response: '${response}'"
+        case "${response}" in
+            *'Not running as root'*)
+                log 'Homebrew Channel service is not running as root yet; cannot register autostart. Open Homebrew Channel once manually to enable autostart/SSH on boot.'
+                return 0
+                ;;
+            *'"returnValue":true'*|*'"returnValue": true'*)
+                log 'Homebrew Channel autostart registered'
+                return 0
+                ;;
+        esac
+        if [ "${attempt}" -lt 3 ]; then
+            sleep 2
+        fi
+    done
+
+    log 'Warning: could not register Homebrew Channel autostart; open Homebrew Channel once manually to enable autostart/SSH on boot'
+}
+
 # Set up persistent root access
 perform_root() {
     enable_devmode
@@ -283,6 +316,8 @@ perform_root() {
     elevate_hbchannel
 
     log 'Homebrew Channel has been elevated'
+
+    register_hbchannel_autostart
 
     if [ -f "${sd_script}" ]; then
         if check_sd_verify; then

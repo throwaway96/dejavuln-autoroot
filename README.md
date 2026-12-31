@@ -86,6 +86,11 @@ the MP3 file not being recognized).
 If the toast and/or log says "Rooting complete" but you don't see Homebrew
 Channel, reboot the TV. Make sure Quick Start+ is disabled.
 
+The script registers Homebrew Channel's boot autostart (which starts SSH)
+by calling its service directly after elevation, so opening the app by
+hand should not be needed. If `autoroot.log` shows an autostart warning,
+open Homebrew Channel once manually to enable autostart/SSH on boot.
+
 Make sure the archive is extracted such that `autoroot.sh` is in the root
 directory of the USB drive.
 
